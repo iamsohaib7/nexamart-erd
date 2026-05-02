@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>NexaMart ERD</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Cascadia Code','Fira Code','SF Mono',monospace;background:#07111f;color:#c8d8f0;height:100vh;overflow:hidden;display:flex;flex-direction:column;user-select:none}
+#bar{height:50px;background:#0a1628;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;gap:10px;padding:0 14px;flex-shrink:0}
+#brand{font-size:13px;font-weight:700;color:#e2ecff;white-space:nowrap}
+#sub{font-size:10px;color:#3d5c80;white-space:nowrap;margin-left:-6px}
+.divider{width:1px;height:26px;background:rgba(255,255,255,0.08);flex-shrink:0}
+#searchbox{position:relative}
+#searchbox input{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#c8d8f0;padding:5px 9px 5px 26px;border-radius:6px;font-size:11px;width:148px;font-family:inherit;outline:none}
+#searchbox input:focus{border-color:rgba(255,255,255,0.22);background:rgba(255,255,255,0.08)}
+#searchbox input::placeholder{color:#3d5c80}
+#searchbox svg{position:absolute;left:8px;top:50%;transform:translateY(-50%);pointer-events:none;opacity:.35}
+#filters{display:flex;gap:4px;flex-wrap:wrap;flex:1;overflow:hidden;min-width:0}
+.fb{padding:3px 9px;border-radius:12px;border:1.5px solid;font-size:10px;cursor:pointer;background:transparent;font-family:inherit;font-weight:700;letter-spacing:.2px;transition:opacity .15s,filter .15s;white-space:nowrap}
+.fb:hover{filter:brightness(1.25)}
+.fb.dim{opacity:.2}
+#rightbar{display:flex;align-items:center;gap:8px;margin-left:auto;flex-shrink:0}
+.btn{background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.1);color:#8badc8;padding:4px 10px;border-radius:6px;font-size:10px;cursor:pointer;font-family:inherit;white-space:nowrap;transition:all .15s}
+.btn:hover{background:rgba(255,255,255,0.1);color:#c8d8f0}
+#stats{font-size:10px;color:#3d5c80;white-space:nowrap}
+#wrap{flex:1;position:relative;overflow:hidden;cursor:grab}
+#wrap.panning{cursor:grabbing}
+svg#erd{position:absolute;top:0;left:0;width:100%;height:100%}
+#legend{position:absolute;bottom:14px;right:14px;background:rgba(10,22,42,0.92);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:11px 14px;font-size:10px;line-height:1.9;backdrop-filter:blur(8px)}
+#legend b{display:block;font-size:9px;color:#3d5c80;text-transform:uppercase;letter-spacing:.6px;margin-bottom:3px}
+.lr{display:flex;align-items:center;gap:6px}
+.lbox{width:9px;height:9px;border-radius:2px;flex-shrink:0}
+.lline{height:1.5px;width:26px;border-radius:1px;flex-shrink:0}
+#info{position:absolute;bottom:14px;left:14px;background:rgba(10,22,42,0.92);border:1px solid rgba(255,255,255,0.1);border-radius:10px;padding:11px 14px;font-size:10px;line-height:1.7;max-width:270px;display:none;backdrop-filter:blur(8px)}
+#info h3{font-size:12px;font-weight:700;margin-bottom:4px;color:#e2ecff}
+#info .dm{font-size:9px;color:#3d5c80;margin-bottom:6px}
+.ck{font-size:9px;color:#3d5c80;text-transform:uppercase;letter-spacing:.5px;margin:5px 0 2px}
+.ci{display:flex;align-items:center;gap:5px;margin-bottom:1px}
+.cd{width:6px;height:6px;border-radius:50%;flex-shrink:0}
+</style>
+</head>
+<body>
+<div id="bar">
+  <div>
+    <div id="brand">NexaMart · Entity Relationship Diagram</div>
+    <div id="sub">61 tables · 843,304 rows · 69 FK relationships</div>
+  </div>
+  <div class="divider"></div>
+  <div id="searchbox">
+    <svg width="11" height="11" viewBox="0 0 11 11"><circle cx="4.5" cy="4.5" r="3" stroke="#8badc8" stroke-width="1.2" fill="none"/><line x1="7" y1="7" x2="10" y2="10" stroke="#8badc8" stroke-width="1.2" stroke-linecap="round"/></svg>
+    <input placeholder="Search tables…" oninput="doSearch(this.value)">
+  </div>
+  <div class="divider"></div>
+  <div id="filters"></div>
+  <div id="rightbar">
+    <div class="divider"></div>
+    <button class="btn" onclick="resetZoom()">⌂ Reset view</button>
+    <button class="btn" onclick="deselect()">✕ Clear</button>
+  </div>
+</div>
+<div id="wrap">
+  <svg id="erd" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <pattern id="grid" x="0" y="0" width="30" height="30" patternUnits="userSpaceOnUse">
+        <circle cx="0.6" cy="0.6" r="0.6" fill="rgba(255,255,255,0.045)"/>
+      </pattern>
+    </defs>
+    <g id="root">
+      <rect id="gridrect" x="-5000" y="-5000" width="15000" height="12000" fill="url(#grid)"/>
+      <g id="zones"></g>
+      <g id="lines"></g>
+      <g id="cards"></g>
+    </g>
+  </svg>
+  <div id="info">
+    <h3 id="iname"></h3>
+    <div class="dm" id="imeta"></div>
+    <div id="ilinks"></div>
+  </div>
+  <div id="legend">
+    <b>Legend</b>
+    <div class="lr"><div class="lbox" style="background:#FFD700"></div>Primary Key</div>
+    <div class="lr"><div class="lbox" style="background:#60A5FA"></div>Foreign Key ref</div>
+    <div class="lr"><div class="lline" style="background:linear-gradient(90deg,#38BDF8,#A78BFA)"></div>FK Relationship</div>
+    <div style="margin-top:6px;font-size:9px;color:#3d5c80">Scroll = zoom &nbsp;·&nbsp; Drag = pan &nbsp;·&nbsp; Click = focus</div>
+  </div>
+</div>
+<script>
+const SCHEMA={"cl_customers":{"cols":[{"name":"customer_id","type":"INTEGER","pk":true},{"name":"loyalty_number","type":"TEXT","pk":false},{"name":"first_name","type":"TEXT","pk":false},{"name":"last_name","type":"TEXT","pk":false},{"name":"email","type":"TEXT","pk":false},{"name":"phone_number","type":"TEXT","pk":false},{"name":"date_of_birth","type":"TEXT","pk":false},{"name":"registration_date","type":"TEXT","pk":false},{"name":"registration_channel","type":"TEXT","pk":false},{"name":"home_store_id","type":"INTEGER","pk":false},{"name":"loyalty_tier_id","type":"INTEGER","pk":false},{"name":"points_balance","type":"INTEGER","pk":false},{"name":"total_spend_ytd","type":"REAL","pk":false},{"name":"is_active","type":"INTEGER","pk":false},{"name":"last_activity_date","type":"TEXT","pk":false}],"count":2501},"cl_loyalty_tiers":{"cols":[{"name":"tier_id","type":"INTEGER","pk":true},{"name":"tier_code","type":"TEXT","pk":false},{"name":"tier_name","type":"TEXT","pk":false},{"name":"min_annual_spend","type":"REAL","pk":false},{"name":"points_multiplier","type":"REAL","pk":false},{"name":"benefits_desc","type":"TEXT","pk":false}],"count":4},"cl_loyalty_transactions":{"cols":[{"name":"lt_id","type":"INTEGER","pk":true},{"name":"customer_id","type":"INTEGER","pk":false},{"name":"transaction_date","type":"TEXT","pk":false},{"name":"points_earned","type":"INTEGER","pk":false},{"name":"points_redeemed","type":"INTEGER","pk":false},{"name":"points_balance_after","type":"INTEGER","pk":false},{"name":"transaction_type","type":"TEXT","pk":false},{"name":"reference_id","type":"TEXT","pk":false},{"name":"reference_type","type":"TEXT","pk":false}],"count":2860},"cs_agents":{"cols":[{"name":"agent_id","type":"INTEGER","pk":true},{"name":"agent_code","type":"TEXT","pk":false},{"name":"team","type":"TEXT","pk":false},{"name":"shift","type":"TEXT","pk":false}],"count":25},"cs_case_events":{"cols":[{"name":"event_id","type":"INTEGER","pk":true},{"name":"case_id","type":"INTEGER","pk":false},{"name":"event_type","type":"TEXT","pk":false},{"name":"event_datetime","type":"TEXT","pk":false},{"name":"notes","type":"TEXT","pk":false},{"name":"agent_id","type":"INTEGER","pk":false}],"count":225},"cs_cases":{"cols":[{"name":"case_id","type":"INTEGER","pk":true},{"name":"case_reference","type":"TEXT","pk":false},{"name":"customer_ref","type":"TEXT","pk":false},{"name":"contact_channel","type":"TEXT","pk":false},{"name":"channel_attribution","type":"TEXT","pk":false},{"name":"category_code","type":"TEXT","pk":false},{"name":"subject_line","type":"TEXT","pk":false},{"name":"order_ref","type":"TEXT","pk":false},{"name":"seller_ref","type":"TEXT","pk":false},{"name":"created_datetime","type":"TEXT","pk":false},{"name":"status_code","type":"TEXT","pk":false},{"name":"resolution_outcome","type":"TEXT","pk":false},{"name":"resolved_datetime","type":"TEXT","pk":false},{"name":"agent_id","type":"INTEGER","pk":false},{"name":"fault_attribution","type":"TEXT","pk":false},{"name":"is_duplicate_flag","type":"INTEGER","pk":false},{"name":"canonical_case_ref","type":"TEXT","pk":false}],"count":129},"cs_complaint_categories":{"cols":[{"name":"category_code","type":"TEXT","pk":true},{"name":"category_name","type":"TEXT","pk":false},{"name":"typical_resolution_hrs","type":"INTEGER","pk":false}],"count":12},"dc_carriers":{"cols":[{"name":"carrier_id","type":"INTEGER","pk":true},{"name":"carrier_code","type":"TEXT","pk":false},{"name":"carrier_name","type":"TEXT","pk":false},{"name":"carrier_type","type":"TEXT","pk":false},{"name":"tracking_url_tmpl","type":"TEXT","pk":false}],"count":5},"dc_delivery_events":{"cols":[{"name":"event_id","type":"INTEGER","pk":true},{"name":"shipment_id","type":"INTEGER","pk":false},{"name":"event_type_code","type":"TEXT","pk":false},{"name":"event_timestamp","type":"TEXT","pk":false},{"name":"event_location","type":"TEXT","pk":false},{"name":"scan_device_id","type":"TEXT","pk":false},{"name":"notes","type":"TEXT","pk":false}],"count":3542},"dc_event_types":{"cols":[{"name":"type_code","type":"TEXT","pk":true},{"name":"description","type":"TEXT","pk":false},{"name":"is_terminal","type":"INTEGER","pk":false}],"count":10},"dc_shipments":{"cols":[{"name":"shipment_id","type":"INTEGER","pk":true},{"name":"shipment_reference","type":"TEXT","pk":false},{"name":"order_reference","type":"TEXT","pk":false},{"name":"carrier_id","type":"INTEGER","pk":false},{"name":"tracking_number","type":"TEXT","pk":false},{"name":"origin_warehouse_id","type":"INTEGER","pk":false},{"name":"origin_store_id","type":"INTEGER","pk":false},{"name":"destination_type","type":"TEXT","pk":false},{"name":"destination_postcode","type":"TEXT","pk":false},{"name":"destination_city","type":"TEXT","pk":false},{"name":"promised_delivery_date","type":"TEXT","pk":false},{"name":"created_datetime","type":"TEXT","pk":false}],"count":771},"ec_delivery_methods":{"cols":[{"name":"method_code","type":"TEXT","pk":true},{"name":"method_name","type":"TEXT","pk":false},{"name":"est_days_min","type":"INTEGER","pk":false},{"name":"est_days_max","type":"INTEGER","pk":false},{"name":"base_fee","type":"REAL","pk":false}],"count":5},"ec_order_lines":{"cols":[{"name":"line_id","type":"INTEGER","pk":true},{"name":"order_id","type":"INTEGER","pk":false},{"name":"product_sku","type":"TEXT","pk":false},{"name":"quantity","type":"INTEGER","pk":false},{"name":"unit_price_excl_tax","type":"REAL","pk":false},{"name":"discount_applied","type":"REAL","pk":false},{"name":"line_total_excl_tax","type":"REAL","pk":false},{"name":"fulfilment_source","type":"TEXT","pk":false}],"count":1840},"ec_order_status_codes":{"cols":[{"name":"code","type":"TEXT","pk":true},{"name":"description","type":"TEXT","pk":false}],"count":9},"ec_order_status_history":{"cols":[{"name":"history_id","type":"INTEGER","pk":true},{"name":"order_id","type":"INTEGER","pk":false},{"name":"status_code","type":"TEXT","pk":false},{"name":"status_timestamp","type":"TEXT","pk":false},{"name":"notes","type":"TEXT","pk":false}],"count":3307},"ec_orders":{"cols":[{"name":"order_id","type":"INTEGER","pk":true},{"name":"order_number","type":"TEXT","pk":false},{"name":"customer_id","type":"INTEGER","pk":false},{"name":"session_id","type":"TEXT","pk":false},{"name":"order_date","type":"TEXT","pk":false},{"name":"order_time","type":"TEXT","pk":false},{"name":"delivery_method_code","type":"TEXT","pk":false},{"name":"pickup_store_id","type":"INTEGER","pk":false},{"name":"promo_code_applied","type":"TEXT","pk":false},{"name":"order_status","type":"TEXT","pk":false},{"name":"subtotal_excl_tax","type":"REAL","pk":false},{"name":"tax_amount","type":"REAL","pk":false},{"name":"shipping_fee","type":"REAL","pk":false},{"name":"total_amount","type":"REAL","pk":false},{"name":"created_at","type":"TEXT","pk":false}],"count":963},"nl_categories":{"cols":[{"name":"category_code","type":"TEXT","pk":true},{"name":"category_name","type":"TEXT","pk":false},{"name":"parent_category_code","type":"TEXT","pk":false},{"name":"level","type":"INTEGER","pk":false}],"count":13},"nl_event_types":{"cols":[{"name":"type_code","type":"TEXT","pk":true},{"name":"description","type":"TEXT","pk":false},{"name":"is_buyer_initiated","type":"INTEGER","pk":false},{"name":"is_monetizable_signal","type":"INTEGER","pk":false}],"count":14},"nl_listing_events":{"cols":[{"name":"event_id","type":"INTEGER","pk":true},{"name":"listing_id","type":"INTEGER","pk":false},{"name":"event_type_code","type":"TEXT","pk":false},{"name":"event_timestamp","type":"TEXT","pk":false},{"name":"actor_account_id","type":"INTEGER","pk":false},{"name":"offer_amount","type":"REAL","pk":false},{"name":"ip_hash","type":"TEXT","pk":false},{"name":"device_type","type":"TEXT","pk":false}],"count":38706},"nl_listings":{"cols":[{"name":"listing_id","type":"INTEGER","pk":true},{"name":"listing_ref","type":"TEXT","pk":false},{"name":"seller_account_id","type":"INTEGER","pk":false},{"name":"product_title","type":"TEXT","pk":false},{"name":"product_description","type":"TEXT","pk":false},{"name":"category_code","type":"TEXT","pk":false},{"name":"asking_price","type":"REAL","pk":false},{"name":"condition_code","type":"TEXT","pk":false},{"name":"city","type":"TEXT","pk":false},{"name":"state","type":"TEXT","pk":false},{"name":"image_hash","type":"TEXT","pk":false},{"name":"is_campaign_tagged","type":"INTEGER","pk":false},{"name":"created_at","type":"TEXT","pk":false},{"name":"updated_at","type":"TEXT","pk":false},{"name":"expiry_date","type":"TEXT","pk":false},{"name":"status_code","type":"TEXT","pk":false},{"name":"relist_count","type":"INTEGER","pk":false},{"name":"original_listing_ref","type":"TEXT","pk":false},{"name":"views_count","type":"INTEGER","pk":false},{"name":"favourites_count","type":"INTEGER","pk":false}],"count":1253},"nl_user_accounts":{"cols":[{"name":"account_id","type":"INTEGER","pk":true},{"name":"display_name","type":"TEXT","pk":false},{"name":"phone_hash","type":"TEXT","pk":false},{"name":"email_hash","type":"TEXT","pk":false},{"name":"city","type":"TEXT","pk":false},{"name":"state","type":"TEXT","pk":false},{"name":"account_created_at","type":"TEXT","pk":false},{"name":"profile_image_hash","type":"TEXT","pk":false},{"name":"status_code","type":"TEXT","pk":false},{"name":"verification_level","type":"TEXT","pk":false}],"count":356},"pc_brands":{"cols":[{"name":"brand_id","type":"INTEGER","pk":true},{"name":"brand_name","type":"TEXT","pk":false},{"name":"brand_country","type":"TEXT","pk":false},{"name":"brand_segment","type":"TEXT","pk":false}],"count":30},"pc_categories":{"cols":[{"name":"category_id","type":"INTEGER","pk":true},{"name":"category_name","type":"TEXT","pk":false},{"name":"parent_category_id","type":"INTEGER","pk":false},{"name":"level","type":"INTEGER","pk":false}],"count":27},"pc_condition_codes":{"cols":[{"name":"code","type":"TEXT","pk":true},{"name":"description","type":"TEXT","pk":false}],"count":10},"pc_price_history":{"cols":[{"name":"history_id","type":"INTEGER","pk":true},{"name":"sku","type":"TEXT","pk":false},{"name":"effective_date","type":"TEXT","pk":false},{"name":"rrp","type":"REAL","pk":false},{"name":"standard_cost","type":"REAL","pk":false},{"name":"change_reason","type":"TEXT","pk":false}],"count":0},"pc_products":{"cols":[{"name":"product_id","type":"INTEGER","pk":true},{"name":"sku","type":"TEXT","pk":false},{"name":"product_name","type":"TEXT","pk":false},{"name":"category_id","type":"INTEGER","pk":false},{"name":"brand_id","type":"INTEGER","pk":false},{"name":"standard_cost","type":"REAL","pk":false},{"name":"rrp","type":"REAL","pk":false},{"name":"weight_kg","type":"REAL","pk":false},{"name":"condition_code","type":"TEXT","pk":false},{"name":"is_campaign_product","type":"INTEGER","pk":false},{"name":"is_active","type":"INTEGER","pk":false},{"name":"created_date","type":"TEXT","pk":false},{"name":"last_updated","type":"TEXT","pk":false},{"name":"supplier_code","type":"TEXT","pk":false}],"count":65},"pg_instrument_types":{"cols":[{"name":"type_code","type":"TEXT","pk":true},{"name":"type_name","type":"TEXT","pk":false},{"name":"provider","type":"TEXT","pk":false}],"count":12},"pg_status_codes":{"cols":[{"name":"code","type":"INTEGER","pk":true},{"name":"description","type":"TEXT","pk":false}],"count":8},"pg_transactions":{"cols":[{"name":"pg_txn_id","type":"INTEGER","pk":true},{"name":"pg_reference","type":"TEXT","pk":false},{"name":"order_ref","type":"TEXT","pk":false},{"name":"amount_charged","type":"REAL","pk":false},{"name":"currency_code","type":"TEXT","pk":false},{"name":"instrument_type","type":"TEXT","pk":false},{"name":"card_last4","type":"TEXT","pk":false},{"name":"payment_provider","type":"TEXT","pk":false},{"name":"initiated_ts","type":"INTEGER","pk":false},{"name":"captured_ts","type":"INTEGER","pk":false},{"name":"failed_ts","type":"INTEGER","pk":false},{"name":"refund_amount","type":"REAL","pk":false},{"name":"refund_ts","type":"INTEGER","pk":false},{"name":"status_code","type":"INTEGER","pk":false},{"name":"failure_reason","type":"TEXT","pk":false}],"count":963},"pos_cashiers":{"cols":[{"name":"cashier_id","type":"INTEGER","pk":true},{"name":"store_id","type":"INTEGER","pk":false},{"name":"cashier_code","type":"TEXT","pk":false},{"name":"first_name","type":"TEXT","pk":false},{"name":"last_name","type":"TEXT","pk":false},{"name":"hire_date","type":"TEXT","pk":false},{"name":"status","type":"TEXT","pk":false}],"count":160},"pos_payment_methods":{"cols":[{"name":"method_code","type":"TEXT","pk":true},{"name":"method_name","type":"TEXT","pk":false}],"count":7},"pos_status_codes":{"cols":[{"name":"status_code","type":"TEXT","pk":true},{"name":"description","type":"TEXT","pk":false}],"count":6},"pos_stores":{"cols":[{"name":"store_id","type":"INTEGER","pk":true},{"name":"store_code","type":"TEXT","pk":false},{"name":"store_name","type":"TEXT","pk":false},{"name":"city","type":"TEXT","pk":false},{"name":"state_code","type":"TEXT","pk":false},{"name":"region_code","type":"TEXT","pk":false},{"name":"store_format","type":"TEXT","pk":false},{"name":"size_sqft","type":"INTEGER","pk":false},{"name":"opened_date","type":"TEXT","pk":false},{"name":"is_campaign_zone","type":"INTEGER","pk":false},{"name":"campaign_zone_activation_date","type":"TEXT","pk":false}],"count":20},"pos_transaction_lines":{"cols":[{"name":"line_id","type":"INTEGER","pk":true},{"name":"txn_id","type":"INTEGER","pk":false},{"name":"product_code","type":"TEXT","pk":false},{"name":"quantity","type":"INTEGER","pk":false},{"name":"unit_price_incl_tax","type":"REAL","pk":false},{"name":"discount_amount","type":"REAL","pk":false},{"name":"line_total_incl_tax","type":"REAL","pk":false},{"name":"promotion_code","type":"TEXT","pk":false}],"count":24507},"pos_transactions":{"cols":[{"name":"txn_id","type":"INTEGER","pk":true},{"name":"store_id","type":"INTEGER","pk":false},{"name":"cashier_id","type":"INTEGER","pk":false},{"name":"receipt_number","type":"TEXT","pk":false},{"name":"txn_date","type":"TEXT","pk":false},{"name":"txn_time","type":"TEXT","pk":false},{"name":"loyalty_card_number","type":"TEXT","pk":false},{"name":"payment_method_code","type":"TEXT","pk":false},{"name":"sub_total","type":"REAL","pk":false},{"name":"tax_amount","type":"REAL","pk":false},{"name":"total_amount_incl_tax","type":"REAL","pk":false},{"name":"status_code","type":"TEXT","pk":false},{"name":"void_reason","type":"TEXT","pk":false},{"name":"created_ts","type":"TEXT","pk":false}],"count":10868},"rr_refund_events":{"cols":[{"name":"refund_id","type":"INTEGER","pk":true},{"name":"return_id","type":"INTEGER","pk":false},{"name":"refund_type","type":"TEXT","pk":false},{"name":"refund_amount","type":"REAL","pk":false},{"name":"refund_date","type":"TEXT","pk":false},{"name":"original_payment_method","type":"TEXT","pk":false},{"name":"refund_payment_method","type":"TEXT","pk":false},{"name":"refund_status","type":"TEXT","pk":false},{"name":"processing_note","type":"TEXT","pk":false}],"count":74},"rr_return_reasons":{"cols":[{"name":"reason_code","type":"TEXT","pk":true},{"name":"reason_description","type":"TEXT","pk":false},{"name":"reason_group","type":"TEXT","pk":false},{"name":"default_fault_attr","type":"TEXT","pk":false}],"count":12},"rr_return_receipts":{"cols":[{"name":"receipt_id","type":"INTEGER","pk":true},{"name":"return_id","type":"INTEGER","pk":false},{"name":"received_date","type":"TEXT","pk":false},{"name":"receiving_location_type","type":"TEXT","pk":false},{"name":"receiving_location_id","type":"INTEGER","pk":false},{"name":"condition_on_receipt","type":"TEXT","pk":false},{"name":"inspection_status","type":"TEXT","pk":false},{"name":"inspection_date","type":"TEXT","pk":false},{"name":"restocked_as_condition","type":"TEXT","pk":false},{"name":"restocked_qty","type":"INTEGER","pk":false},{"name":"damaged_qty","type":"INTEGER","pk":false},{"name":"writeoff_qty","type":"INTEGER","pk":false},{"name":"inspector_code","type":"TEXT","pk":false}],"count":74},"rr_return_requests":{"cols":[{"name":"return_id","type":"INTEGER","pk":true},{"name":"return_auth_number","type":"TEXT","pk":false},{"name":"original_order_ref","type":"TEXT","pk":false},{"name":"original_channel","type":"TEXT","pk":false},{"name":"customer_ref","type":"TEXT","pk":false},{"name":"return_request_date","type":"TEXT","pk":false},{"name":"return_channel","type":"TEXT","pk":false},{"name":"return_reason_code","type":"TEXT","pk":false},{"name":"product_sku","type":"TEXT","pk":false},{"name":"quantity","type":"INTEGER","pk":false},{"name":"claimed_refund_amount","type":"REAL","pk":false},{"name":"status_code","type":"TEXT","pk":false},{"name":"notes","type":"TEXT","pk":false}],"count":74},"rv_reviews":{"cols":[{"name":"review_id","type":"INTEGER","pk":true},{"name":"product_sku","type":"TEXT","pk":false},{"name":"order_ref","type":"TEXT","pk":false},{"name":"customer_ref","type":"TEXT","pk":false},{"name":"channel_code","type":"TEXT","pk":false},{"name":"seller_ref","type":"TEXT","pk":false},{"name":"review_type","type":"TEXT","pk":false},{"name":"star_rating","type":"INTEGER","pk":false},{"name":"review_title","type":"TEXT","pk":false},{"name":"review_snippet","type":"TEXT","pk":false},{"name":"submitted_at","type":"TEXT","pk":false},{"name":"is_verified_purchase","type":"INTEGER","pk":false},{"name":"days_post_delivery","type":"INTEGER","pk":false},{"name":"helpful_count","type":"INTEGER","pk":false},{"name":"reported_flag","type":"INTEGER","pk":false},{"name":"report_reason","type":"TEXT","pk":false}],"count":377},"si_inventory_movements":{"cols":[{"name":"movement_id","type":"INTEGER","pk":true},{"name":"store_id","type":"INTEGER","pk":false},{"name":"product_code","type":"TEXT","pk":false},{"name":"movement_date","type":"TEXT","pk":false},{"name":"movement_time","type":"TEXT","pk":false},{"name":"movement_type","type":"TEXT","pk":false},{"name":"quantity_change","type":"INTEGER","pk":false},{"name":"reference_number","type":"TEXT","pk":false},{"name":"operator_id","type":"INTEGER","pk":false},{"name":"notes","type":"TEXT","pk":false}],"count":438018},"si_inventory_snapshots":{"cols":[{"name":"snapshot_id","type":"INTEGER","pk":true},{"name":"store_id","type":"INTEGER","pk":false},{"name":"product_code","type":"TEXT","pk":false},{"name":"snapshot_date","type":"TEXT","pk":false},{"name":"physical_qty","type":"INTEGER","pk":false},{"name":"reserved_qty","type":"INTEGER","pk":false},{"name":"damaged_qty","type":"INTEGER","pk":false},{"name":"returns_awaiting_insp","type":"INTEGER","pk":false},{"name":"sellable_qty","type":"INTEGER","pk":false},{"name":"upload_timestamp","type":"TEXT","pk":false},{"name":"upload_delay_flag","type":"INTEGER","pk":false}],"count":216645},"si_movement_types":{"cols":[{"name":"type_code","type":"TEXT","pk":true},{"name":"description","type":"TEXT","pk":false},{"name":"direction","type":"TEXT","pk":false}],"count":10},"ts_fulfilment_events":{"cols":[{"name":"event_id","type":"INTEGER","pk":true},{"name":"ts_order_id","type":"INTEGER","pk":false},{"name":"event_type","type":"TEXT","pk":false},{"name":"event_datetime","type":"TEXT","pk":false},{"name":"tracking_ref","type":"TEXT","pk":false},{"name":"notes","type":"TEXT","pk":false}],"count":593},"ts_marketplace_orders":{"cols":[{"name":"ts_order_id","type":"INTEGER","pk":true},{"name":"ts_order_ref","type":"TEXT","pk":false},{"name":"listing_id","type":"INTEGER","pk":false},{"name":"seller_id","type":"INTEGER","pk":false},{"name":"linked_nexamart_order_id","type":"INTEGER","pk":false},{"name":"order_date","type":"TEXT","pk":false},{"name":"quantity_ordered","type":"INTEGER","pk":false},{"name":"unit_price","type":"REAL","pk":false},{"name":"commission_amount","type":"REAL","pk":false},{"name":"fulfilment_method","type":"TEXT","pk":false},{"name":"order_status_code","type":"TEXT","pk":false},{"name":"buyer_customer_id","type":"INTEGER","pk":false}],"count":252},"ts_report_reasons":{"cols":[{"name":"reason_code","type":"TEXT","pk":true},{"name":"description","type":"TEXT","pk":false},{"name":"category","type":"TEXT","pk":false}],"count":11},"ts_risk_signals":{"cols":[{"name":"signal_id","type":"INTEGER","pk":true},{"name":"entity_type","type":"TEXT","pk":false},{"name":"entity_id","type":"TEXT","pk":false},{"name":"signal_type","type":"TEXT","pk":false},{"name":"signal_value","type":"REAL","pk":false},{"name":"signal_detail","type":"TEXT","pk":false},{"name":"detected_at","type":"TEXT","pk":false},{"name":"is_automated","type":"INTEGER","pk":false},{"name":"confidence","type":"REAL","pk":false},{"name":"linked_report_id","type":"INTEGER","pk":false}],"count":58},"ts_safety_reports":{"cols":[{"name":"report_id","type":"INTEGER","pk":true},{"name":"report_reference","type":"TEXT","pk":false},{"name":"entity_type","type":"TEXT","pk":false},{"name":"entity_id","type":"TEXT","pk":false},{"name":"reporter_account_id","type":"INTEGER","pk":false},{"name":"reason_code","type":"TEXT","pk":false},{"name":"signal_source","type":"TEXT","pk":false},{"name":"reported_at","type":"TEXT","pk":false},{"name":"report_details","type":"TEXT","pk":false},{"name":"status_code","type":"TEXT","pk":false},{"name":"action_taken","type":"TEXT","pk":false},{"name":"action_date","type":"TEXT","pk":false},{"name":"actioned_by","type":"TEXT","pk":false}],"count":91},"ts_seller_listings":{"cols":[{"name":"listing_id","type":"INTEGER","pk":true},{"name":"seller_id","type":"INTEGER","pk":false},{"name":"nexamart_sku_ref","type":"TEXT","pk":false},{"name":"seller_product_title","type":"TEXT","pk":false},{"name":"seller_sku","type":"TEXT","pk":false},{"name":"asking_price","type":"REAL","pk":false},{"name":"seller_cost","type":"REAL","pk":false},{"name":"quantity_available","type":"INTEGER","pk":false},{"name":"condition_code","type":"TEXT","pk":false},{"name":"listed_date","type":"TEXT","pk":false},{"name":"status_code","type":"TEXT","pk":false}],"count":400},"ts_seller_status_codes":{"cols":[{"name":"code","type":"TEXT","pk":true},{"name":"description","type":"TEXT","pk":false}],"count":5},"ts_seller_types":{"cols":[{"name":"type_id","type":"INTEGER","pk":true},{"name":"type_name","type":"TEXT","pk":false},{"name":"commission_rate","type":"REAL","pk":false},{"name":"max_listings","type":"INTEGER","pk":false}],"count":4},"ts_sellers":{"cols":[{"name":"seller_id","type":"INTEGER","pk":true},{"name":"seller_account_code","type":"TEXT","pk":false},{"name":"business_name","type":"TEXT","pk":false},{"name":"seller_type_id","type":"INTEGER","pk":false},{"name":"joined_date","type":"TEXT","pk":false},{"name":"contact_email","type":"TEXT","pk":false},{"name":"contact_phone","type":"TEXT","pk":false},{"name":"fulfilment_method","type":"TEXT","pk":false},{"name":"bank_ref_hash","type":"TEXT","pk":false},{"name":"status_code","type":"TEXT","pk":false},{"name":"suspended_reason","type":"TEXT","pk":false},{"name":"account_tier","type":"TEXT","pk":false}],"count":100},"ts_signal_types":{"cols":[{"name":"type_code","type":"TEXT","pk":true},{"name":"description","type":"TEXT","pk":false},{"name":"default_weight","type":"REAL","pk":false},{"name":"category","type":"TEXT","pk":false}],"count":10},"wh_inbound_receipts":{"cols":[{"name":"receipt_id","type":"INTEGER","pk":true},{"name":"warehouse_id","type":"INTEGER","pk":false},{"name":"sku","type":"TEXT","pk":false},{"name":"po_number","type":"TEXT","pk":false},{"name":"supplier_code","type":"TEXT","pk":false},{"name":"expected_receipt_date","type":"TEXT","pk":false},{"name":"actual_receipt_date","type":"TEXT","pk":false},{"name":"expected_qty","type":"INTEGER","pk":false},{"name":"received_qty","type":"INTEGER","pk":false},{"name":"accepted_qty","type":"INTEGER","pk":false},{"name":"rejected_qty","type":"INTEGER","pk":false},{"name":"created_datetime","type":"TEXT","pk":false}],"count":57},"wh_inventory_movements":{"cols":[{"name":"movement_id","type":"INTEGER","pk":true},{"name":"warehouse_id","type":"INTEGER","pk":false},{"name":"sku","type":"TEXT","pk":false},{"name":"movement_datetime","type":"TEXT","pk":false},{"name":"movement_type","type":"TEXT","pk":false},{"name":"quantity_change","type":"INTEGER","pk":false},{"name":"reference_number","type":"TEXT","pk":false},{"name":"operator_code","type":"TEXT","pk":false},{"name":"batch_ref","type":"TEXT","pk":false}],"count":30437},"wh_inventory_snapshots":{"cols":[{"name":"snapshot_id","type":"INTEGER","pk":true},{"name":"warehouse_id","type":"INTEGER","pk":false},{"name":"sku","type":"TEXT","pk":false},{"name":"snapshot_date","type":"TEXT","pk":false},{"name":"physical_qty","type":"INTEGER","pk":false},{"name":"reserved_qty","type":"INTEGER","pk":false},{"name":"fbn_seller_qty","type":"INTEGER","pk":false},{"name":"damaged_qty","type":"INTEGER","pk":false},{"name":"returns_awaiting_insp","type":"INTEGER","pk":false},{"name":"in_transit_inbound","type":"INTEGER","pk":false},{"name":"quarantine_qty","type":"INTEGER","pk":false},{"name":"atp_qty","type":"INTEGER","pk":false},{"name":"snapshot_timestamp","type":"TEXT","pk":false}],"count":38610},"wh_movement_types":{"cols":[{"name":"type_code","type":"TEXT","pk":true},{"name":"description","type":"TEXT","pk":false},{"name":"direction","type":"TEXT","pk":false}],"count":12},"wh_warehouses":{"cols":[{"name":"warehouse_id","type":"INTEGER","pk":true},{"name":"warehouse_code","type":"TEXT","pk":false},{"name":"warehouse_name","type":"TEXT","pk":false},{"name":"city","type":"TEXT","pk":false},{"name":"state","type":"TEXT","pk":false},{"name":"warehouse_type","type":"TEXT","pk":false},{"name":"capacity_sqft","type":"INTEGER","pk":false}],"count":3},"ws_event_types":{"cols":[{"name":"type_code","type":"TEXT","pk":true},{"name":"type_name","type":"TEXT","pk":false},{"name":"funnel_stage","type":"TEXT","pk":false},{"name":"sequence_order","type":"INTEGER","pk":false}],"count":17},"ws_page_events":{"cols":[{"name":"event_id","type":"INTEGER","pk":true},{"name":"session_id","type":"TEXT","pk":false},{"name":"event_type_code","type":"TEXT","pk":false},{"name":"event_timestamp","type":"TEXT","pk":false},{"name":"page_category","type":"TEXT","pk":false},{"name":"product_sku","type":"TEXT","pk":false},{"name":"search_query","type":"TEXT","pk":false},{"name":"step_id","type":"INTEGER","pk":false},{"name":"cart_value","type":"REAL","pk":false},{"name":"time_on_page_secs","type":"INTEGER","pk":false},{"name":"is_conversion_event","type":"INTEGER","pk":false}],"count":20757},"ws_sessions":{"cols":[{"name":"session_id","type":"TEXT","pk":true},{"name":"anonymous_user_id","type":"TEXT","pk":false},{"name":"registered_customer_id","type":"INTEGER","pk":false},{"name":"device_type","type":"TEXT","pk":false},{"name":"browser_family","type":"TEXT","pk":false},{"name":"os_family","type":"TEXT","pk":false},{"name":"channel_source","type":"TEXT","pk":false},{"name":"referrer_domain","type":"TEXT","pk":false},{"name":"utm_campaign","type":"TEXT","pk":false},{"name":"utm_medium","type":"TEXT","pk":false},{"name":"utm_source","type":"TEXT","pk":false},{"name":"utm_content","type":"TEXT","pk":false},{"name":"session_start_ts","type":"TEXT","pk":false},{"name":"session_end_ts","type":"TEXT","pk":false},{"name":"total_pageviews","type":"INTEGER","pk":false},{"name":"total_events","type":"INTEGER","pk":false},{"name":"country_code","type":"TEXT","pk":false},{"name":"city","type":"TEXT","pk":false}],"count":3370}};
+const POS={"pos_stores":[50,80],"pos_cashiers":[50,398],"pos_payment_methods":[50,628],"pos_status_codes":[50,748],"pos_transactions":[50,870],"pos_transaction_lines":[300,870],"cl_loyalty_tiers":[50,1310],"cl_customers":[50,1518],"cl_loyalty_transactions":[50,1924],"pc_categories":[560,80],"pc_brands":[560,244],"pc_condition_codes":[560,408],"pc_products":[560,528],"pc_price_history":[560,912],"ec_delivery_methods":[810,80],"ec_order_status_codes":[810,266],"ec_orders":[810,386],"ec_order_lines":[810,792],"ec_order_status_history":[810,1044],"ws_event_types":[1070,80],"ws_sessions":[1070,244],"ws_page_events":[1070,716],"pg_status_codes":[1070,840],"pg_instrument_types":[1070,960],"pg_transactions":[1070,1102],"wh_warehouses":[1320,80],"wh_movement_types":[1320,310],"wh_inventory_snapshots":[1320,452],"wh_inventory_movements":[1320,814],"wh_inbound_receipts":[1320,1088],"si_movement_types":[1320,1210],"si_inventory_snapshots":[1320,1352],"si_inventory_movements":[1320,1670],"dc_carriers":[1580,80],"dc_event_types":[1580,266],"dc_shipments":[1580,408],"dc_delivery_events":[1580,748],"rr_return_reasons":[50,1920],"rr_return_requests":[300,1920],"rr_return_receipts":[50,2084],"rr_refund_events":[300,2282],"ts_seller_types":[610,1920],"ts_seller_status_codes":[860,1920],"ts_sellers":[610,2084],"ts_seller_listings":[860,2040],"ts_marketplace_orders":[610,2424],"ts_fulfilment_events":[860,2358],"nl_categories":[1170,1920],"nl_event_types":[1420,1920],"nl_user_accounts":[1170,2084],"nl_listings":[1420,2084],"nl_listing_events":[1170,2380],"rv_reviews":[1730,1920],"cs_complaint_categories":[1730,2220],"cs_agents":[1980,2220],"cs_cases":[1730,2362],"cs_case_events":[1980,2384],"ts_report_reasons":[2240,1920],"ts_signal_types":[2490,1920],"ts_safety_reports":[2240,2062],"ts_risk_signals":[2490,2084]};
+const DOMAINS={"POS":{"label":"POS / Checkout","color":"#F59E0B","tables":["pos_stores","pos_cashiers","pos_payment_methods","pos_status_codes","pos_transactions","pos_transaction_lines"]},"LOYALTY":{"label":"Customer & Loyalty","color":"#10B981","tables":["cl_loyalty_tiers","cl_customers","cl_loyalty_transactions"]},"PRODUCT":{"label":"Product Catalogue","color":"#84CC16","tables":["pc_categories","pc_brands","pc_condition_codes","pc_products","pc_price_history"]},"ECOMMERCE":{"label":"Ecommerce Orders","color":"#38BDF8","tables":["ec_delivery_methods","ec_order_status_codes","ec_orders","ec_order_lines","ec_order_status_history"]},"CLICKSTREAM":{"label":"Web Clickstream","color":"#A78BFA","tables":["ws_event_types","ws_sessions","ws_page_events"]},"PAYMENT":{"label":"Payment Gateway","color":"#C084FC","tables":["pg_status_codes","pg_instrument_types","pg_transactions"]},"WAREHOUSE":{"label":"Warehouse","color":"#FB923C","tables":["wh_warehouses","wh_movement_types","wh_inventory_snapshots","wh_inventory_movements","wh_inbound_receipts"]},"DELIVERY":{"label":"Delivery / Courier","color":"#FB7185","tables":["dc_carriers","dc_event_types","dc_shipments","dc_delivery_events"]},"STOREINV":{"label":"Store Inventory","color":"#FACC15","tables":["si_movement_types","si_inventory_snapshots","si_inventory_movements"]},"MARKETPLACE":{"label":"Marketplace","color":"#94A3B8","tables":["ts_seller_types","ts_seller_status_codes","ts_sellers","ts_seller_listings","ts_marketplace_orders","ts_fulfilment_events"]},"NEXALOCAL":{"label":"NexaLocal","color":"#4ADE80","tables":["nl_categories","nl_event_types","nl_user_accounts","nl_listings","nl_listing_events"]},"RETURNS":{"label":"Returns & Refunds","color":"#F472B6","tables":["rr_return_reasons","rr_return_requests","rr_return_receipts","rr_refund_events"]},"REVIEWS":{"label":"Reviews & Ratings","color":"#FDE047","tables":["rv_reviews"]},"SUPPORT":{"label":"Customer Support","color":"#22D3EE","tables":["cs_complaint_categories","cs_agents","cs_cases","cs_case_events"]},"TRUSTSAFETY":{"label":"Trust & Safety","color":"#FF6B6B","tables":["ts_report_reasons","ts_signal_types","ts_safety_reports","ts_risk_signals"]}};
+const DBOUNDS={"POS":[28,48,552,1246],"LOYALTY":[28,1278,302,2190],"PRODUCT":[538,48,812,1112],"ECOMMERCE":[788,48,1062,1222],"CLICKSTREAM":[1048,48,1322,1026],"PAYMENT":[1048,808,1322,1500],"WAREHOUSE":[1298,48,1572,1420],"DELIVERY":[1558,48,1832,970],"STOREINV":[1298,1178,1572,1958],"MARKETPLACE":[588,1888,1112,2756],"NEXALOCAL":[1148,1888,1672,2624],"RETURNS":[28,1888,552,2548],"REVIEWS":[1708,1888,1982,2340],"SUPPORT":[1708,2188,2232,2804],"TRUSTSAFETY":[2218,1888,2742,2416]};
+const FKS=[["pos_transactions","store_id","pos_stores","store_id"],["pos_transactions","cashier_id","pos_cashiers","cashier_id"],["pos_transactions","payment_method_code","pos_payment_methods","method_code"],["pos_transactions","status_code","pos_status_codes","status_code"],["pos_transaction_lines","txn_id","pos_transactions","txn_id"],["pos_transaction_lines","product_code","pc_products","sku"],["pos_cashiers","store_id","pos_stores","store_id"],["cl_customers","loyalty_tier_id","cl_loyalty_tiers","tier_id"],["cl_customers","home_store_id","pos_stores","store_id"],["cl_loyalty_transactions","customer_id","cl_customers","customer_id"],["ec_orders","customer_id","cl_customers","customer_id"],["ec_orders","pickup_store_id","pos_stores","store_id"],["ec_orders","delivery_method_code","ec_delivery_methods","method_code"],["ec_order_lines","order_id","ec_orders","order_id"],["ec_order_lines","product_sku","pc_products","sku"],["ec_order_status_history","order_id","ec_orders","order_id"],["ec_order_status_history","status_code","ec_order_status_codes","code"],["ws_sessions","registered_customer_id","cl_customers","customer_id"],["ws_page_events","session_id","ws_sessions","session_id"],["ws_page_events","event_type_code","ws_event_types","type_code"],["ws_page_events","product_sku","pc_products","sku"],["pg_transactions","order_ref","ec_orders","order_number"],["pg_transactions","status_code","pg_status_codes","code"],["pg_transactions","instrument_type","pg_instrument_types","type_code"],["pc_products","category_id","pc_categories","category_id"],["pc_products","brand_id","pc_brands","brand_id"],["pc_products","condition_code","pc_condition_codes","code"],["si_inventory_snapshots","store_id","pos_stores","store_id"],["si_inventory_snapshots","product_code","pc_products","sku"],["si_inventory_movements","store_id","pos_stores","store_id"],["si_inventory_movements","product_code","pc_products","sku"],["si_inventory_movements","movement_type","si_movement_types","type_code"],["wh_inventory_snapshots","warehouse_id","wh_warehouses","warehouse_id"],["wh_inventory_snapshots","sku","pc_products","sku"],["wh_inventory_movements","warehouse_id","wh_warehouses","warehouse_id"],["wh_inventory_movements","sku","pc_products","sku"],["wh_inventory_movements","movement_type","wh_movement_types","type_code"],["wh_inbound_receipts","warehouse_id","wh_warehouses","warehouse_id"],["wh_inbound_receipts","sku","pc_products","sku"],["dc_shipments","carrier_id","dc_carriers","carrier_id"],["dc_shipments","origin_warehouse_id","wh_warehouses","warehouse_id"],["dc_shipments","origin_store_id","pos_stores","store_id"],["dc_shipments","order_reference","ec_orders","order_number"],["dc_delivery_events","shipment_id","dc_shipments","shipment_id"],["dc_delivery_events","event_type_code","dc_event_types","type_code"],["ts_sellers","seller_type_id","ts_seller_types","type_id"],["ts_sellers","status_code","ts_seller_status_codes","code"],["ts_seller_listings","seller_id","ts_sellers","seller_id"],["ts_seller_listings","nexamart_sku_ref","pc_products","sku"],["ts_marketplace_orders","listing_id","ts_seller_listings","listing_id"],["ts_marketplace_orders","seller_id","ts_sellers","seller_id"],["ts_marketplace_orders","buyer_customer_id","cl_customers","customer_id"],["ts_fulfilment_events","ts_order_id","ts_marketplace_orders","ts_order_id"],["nl_listings","seller_account_id","nl_user_accounts","account_id"],["nl_listings","category_code","nl_categories","category_code"],["nl_listing_events","listing_id","nl_listings","listing_id"],["nl_listing_events","event_type_code","nl_event_types","type_code"],["nl_listing_events","actor_account_id","nl_user_accounts","account_id"],["rr_return_requests","return_reason_code","rr_return_reasons","reason_code"],["rr_return_receipts","return_id","rr_return_requests","return_id"],["rr_refund_events","return_id","rr_return_requests","return_id"],["rv_reviews","product_sku","pc_products","sku"],["rv_reviews","order_ref","ec_orders","order_number"],["cs_cases","category_code","cs_complaint_categories","category_code"],["cs_cases","agent_id","cs_agents","agent_id"],["cs_case_events","case_id","cs_cases","case_id"],["cs_case_events","agent_id","cs_agents","agent_id"],["ts_safety_reports","reason_code","ts_report_reasons","reason_code"],["ts_risk_signals","signal_type","ts_signal_types","type_code"]];
+const TBL_DOM={"pos_stores":"POS","pos_cashiers":"POS","pos_payment_methods":"POS","pos_status_codes":"POS","pos_transactions":"POS","pos_transaction_lines":"POS","cl_loyalty_tiers":"LOYALTY","cl_customers":"LOYALTY","cl_loyalty_transactions":"LOYALTY","pc_categories":"PRODUCT","pc_brands":"PRODUCT","pc_condition_codes":"PRODUCT","pc_products":"PRODUCT","pc_price_history":"PRODUCT","ec_delivery_methods":"ECOMMERCE","ec_order_status_codes":"ECOMMERCE","ec_orders":"ECOMMERCE","ec_order_lines":"ECOMMERCE","ec_order_status_history":"ECOMMERCE","ws_event_types":"CLICKSTREAM","ws_sessions":"CLICKSTREAM","ws_page_events":"CLICKSTREAM","pg_status_codes":"PAYMENT","pg_instrument_types":"PAYMENT","pg_transactions":"PAYMENT","wh_warehouses":"WAREHOUSE","wh_movement_types":"WAREHOUSE","wh_inventory_snapshots":"WAREHOUSE","wh_inventory_movements":"WAREHOUSE","wh_inbound_receipts":"WAREHOUSE","dc_carriers":"DELIVERY","dc_event_types":"DELIVERY","dc_shipments":"DELIVERY","dc_delivery_events":"DELIVERY","si_movement_types":"STOREINV","si_inventory_snapshots":"STOREINV","si_inventory_movements":"STOREINV","ts_seller_types":"MARKETPLACE","ts_seller_status_codes":"MARKETPLACE","ts_sellers":"MARKETPLACE","ts_seller_listings":"MARKETPLACE","ts_marketplace_orders":"MARKETPLACE","ts_fulfilment_events":"MARKETPLACE","nl_categories":"NEXALOCAL","nl_event_types":"NEXALOCAL","nl_user_accounts":"NEXALOCAL","nl_listings":"NEXALOCAL","nl_listing_events":"NEXALOCAL","rr_return_reasons":"RETURNS","rr_return_requests":"RETURNS","rr_return_receipts":"RETURNS","rr_refund_events":"RETURNS","rv_reviews":"REVIEWS","cs_complaint_categories":"SUPPORT","cs_agents":"SUPPORT","cs_cases":"SUPPORT","cs_case_events":"SUPPORT","ts_report_reasons":"TRUSTSAFETY","ts_signal_types":"TRUSTSAFETY","ts_safety_reports":"TRUSTSAFETY","ts_risk_signals":"TRUSTSAFETY"};
+// ── constants ──────────────────────────────────────────────────────────────────
+const TW=230,RH=22,HDR=40;
+const th=t=>HDR+SCHEMA[t].cols.length*RH+6;
+const svg=document.getElementById('erd');
+const root=document.getElementById('root');
+const zonesG=document.getElementById('zones');
+const linesG=document.getElementById('lines');
+const cardsG=document.getElementById('cards');
+const wrap=document.getElementById('wrap');
+
+// ── state ─────────────────────────────────────────────────────────────────────
+let tx=0,ty=0,scale=1,panning=false,px0=0,py0=0,selected=null,hidden=new Set(),query='';
+
+// ── SVG helpers ───────────────────────────────────────────────────────────────
+const SVG='http://www.w3.org/2000/svg';
+function el(tag,attrs){
+  const e=document.createElementNS(SVG,tag);
+  for(const[k,v]of Object.entries(attrs))e.setAttribute(k,v);
+  return e;
+}
+function numf(n){return n>=1e6?(n/1e6).toFixed(1)+'M':n>=1000?(n/1000).toFixed(1)+'K':String(n)}
+function h2rgb(h){return[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)]}
+function rgba(h,a){const[r,g,b]=h2rgb(h);return`rgba(${r},${g},${b},${a})`}
+
+// ── FK index ──────────────────────────────────────────────────────────────────
+const OUT={},IN={};
+FKS.forEach(([s,sc,t,tc],i)=>{
+  (OUT[s]=OUT[s]||[]).push({t,sc,tc,i});
+  (IN[t]=IN[t]||[]).push({s,sc,tc,i});
+});
+
+// ── apply transform (use SVG attribute, not CSS) ──────────────────────────────
+function applyT(){
+  root.setAttribute('transform',`translate(${tx},${ty}) scale(${scale})`);
+}
+
+// ── draw domain zones ─────────────────────────────────────────────────────────
+function drawZones(){
+  zonesG.innerHTML='';
+  for(const[dk,[x1,y1,x2,y2]]of Object.entries(DBOUNDS)){
+    const d=DOMAINS[dk]; if(!d) continue;
+    const g=el('g',{});
+    g.appendChild(el('rect',{x:x1,y:y1,width:x2-x1,height:y2-y1,rx:14,
+      fill:rgba(d.color,.04),stroke:rgba(d.color,.18),'stroke-width':1,'stroke-dasharray':'5 4'}));
+    const lbl=el('text',{x:x1+12,y:y1+17,'font-size':9,'font-weight':'700','font-family':'inherit',
+      fill:rgba(d.color,.65),'letter-spacing':'.8'});
+    lbl.textContent=d.label.toUpperCase();
+    g.appendChild(lbl);
+    zonesG.appendChild(g);
+  }
+}
+
+// ── draw FK lines ─────────────────────────────────────────────────────────────
+function drawLines(){
+  linesG.innerHTML='';
+  // Build gradient defs
+  let defsEl=svg.querySelector('defs');
+  // Remove old gradients
+  defsEl.querySelectorAll('linearGradient').forEach(e=>e.remove());
+  defsEl.querySelectorAll('marker').forEach(e=>e.remove());
+
+  FKS.forEach(([st,sc2,tt,tc],i)=>{
+    if(!POS[st]||!POS[tt]) return;
+    const sci=SCHEMA[st].cols.findIndex(c=>c.name===sc2);
+    const tci=SCHEMA[tt].cols.findIndex(c=>c.name===tc);
+    if(sci<0||tci<0) return;
+
+    const [sx,sy]=POS[st],[tx2,ty2]=POS[tt];
+    const y1=sy+HDR+sci*RH+RH/2;
+    const y2=ty2+HDR+tci*RH+RH/2;
+    const sc3=(DOMAINS[TBL_DOM[st]]||{}).color||'#4a6080';
+    const tc2=(DOMAINS[TBL_DOM[tt]]||{}).color||'#4a6080';
+
+    // Gradient
+    const gid='lg'+i;
+    const gr=el('linearGradient',{id:gid,gradientUnits:'userSpaceOnUse',
+      x1:sx+TW,y1:y1,x2:tx2,y2:y2});
+    gr.appendChild(el('stop',{offset:'0%','stop-color':sc3,'stop-opacity':'.7'}));
+    gr.appendChild(el('stop',{offset:'100%','stop-color':tc2,'stop-opacity':'.7'}));
+    defsEl.appendChild(gr);
+
+    // Arrow marker
+    const mid='mk'+i;
+    const mk=el('marker',{id:mid,viewBox:'0 0 8 8',refX:7,refY:4,markerWidth:5,markerHeight:5,orient:'auto'});
+    const mp=el('path',{d:'M1 1.5L7 4L1 6.5',fill:'none',stroke:tc2,'stroke-width':1.5,'stroke-linecap':'round','stroke-linejoin':'round'});
+    mk.appendChild(mp); defsEl.appendChild(mk);
+
+    // Path
+    const goRight=tx2>sx;
+    const x1e=goRight?sx+TW:sx;
+    const x2e=goRight?tx2:tx2+TW;
+    const off=Math.min(Math.abs(x2e-x1e)*.4+50,200);
+    const c1x=x1e+(goRight?off:-off);
+    const c2x=x2e+(goRight?-off:off);
+
+    const p=el('path',{
+      id:'fk'+i,
+      d:`M${x1e},${y1} C${c1x},${y1} ${c2x},${y2} ${x2e},${y2}`,
+      fill:'none',stroke:`url(#${gid})`,'stroke-width':1.5,
+      'marker-end':`url(#${mid})`,opacity:.5,
+      'data-s':st,'data-t':tt
+    });
+    linesG.appendChild(p);
+  });
+}
+
+// ── draw table cards ──────────────────────────────────────────────────────────
+function drawCards(){
+  cardsG.innerHTML='';
+  for(const[tname,tinfo]of Object.entries(SCHEMA)){
+    if(!POS[tname]) continue;
+    const [x,y]=POS[tname];
+    const h=th(tname);
+    const dom=TBL_DOM[tname]||'';
+    const d=DOMAINS[dom]||{};
+    const col=d.color||'#4a6080';
+
+    const g=el('g',{'data-t':tname,'data-d':dom});
+    g.style.cursor='pointer';
+
+    // Shadow
+    g.appendChild(el('rect',{x:x+3,y:y+3,width:TW,height:h,rx:9,fill:'rgba(0,0,0,0.55)'}));
+
+    // Card background
+    g.appendChild(el('rect',{x,y,width:TW,height:h,rx:9,
+      fill:'rgba(9,20,38,0.97)',stroke:rgba(col,.28),'stroke-width':1.2,
+      'class':'cbox'}));
+
+    // Left color bar
+    g.appendChild(el('rect',{x,y:y+9,width:3,height:h-18,rx:1.5,fill:col,opacity:.9}));
+
+    // Header tint
+    g.appendChild(el('rect',{x:x+3,y,width:TW-3,height:HDR,rx:9,fill:rgba(col,.11)}));
+    g.appendChild(el('rect',{x:x+3,y:y+9,width:TW-3,height:HDR-9,fill:rgba(col,.11)}));
+    // Header bottom separator
+    g.appendChild(el('line',{x1:x+4,y1:y+HDR,x2:x+TW-4,y2:y+HDR,stroke:rgba(col,.25),'stroke-width':.6}));
+
+    // Table name
+    const tn=el('text',{x:x+12,y:y+HDR/2,'dominant-baseline':'middle',
+      'font-size':11,'font-weight':'700',fill:'#ddeeff','font-family':'inherit'});
+    tn.textContent=tname; g.appendChild(tn);
+
+    // Row count badge
+    const cnt=numf(tinfo.count);
+    const bw=Math.max(28,cnt.length*6.5+12);
+    g.appendChild(el('rect',{x:x+TW-bw-5,y:y+24,width:bw,height:13,rx:6.5,
+      fill:rgba(col,.16),stroke:rgba(col,.38),'stroke-width':.6}));
+    const bc=el('text',{x:x+TW-5-bw/2,y:y+30,'dominant-baseline':'middle','text-anchor':'middle',
+      'font-size':8,'font-weight':'700',fill:col,'font-family':'inherit'});
+    bc.textContent=cnt; g.appendChild(bc);
+
+    // Column rows
+    tinfo.cols.forEach((col2,i)=>{
+      const cy=y+HDR+i*RH;
+      // Stripe
+      if(i%2===0) g.appendChild(el('rect',{x:x+3,y:cy,width:TW-6,height:RH,fill:'rgba(255,255,255,0.018)'}));
+      // Separator
+      if(i>0) g.appendChild(el('line',{x1:x+3,y1:cy,x2:x+TW-3,y2:cy,stroke:'rgba(255,255,255,0.028)','stroke-width':.5}));
+
+      const isPK=col2.pk;
+      const isFK=!isPK&&(OUT[tname]||[]).some(f=>f.sc===col2.name);
+
+      if(isPK){
+        g.appendChild(el('rect',{x:x+7,y:cy+4,width:22,height:13,rx:6.5,
+          fill:'rgba(255,215,0,.18)',stroke:'rgba(255,215,0,.4)','stroke-width':.7}));
+        const bl=el('text',{x:x+18,y:cy+10,'dominant-baseline':'middle','text-anchor':'middle',
+          'font-size':7,'font-weight':'700',fill:'#FFD700','font-family':'inherit'});
+        bl.textContent='PK'; g.appendChild(bl);
+      } else if(isFK){
+        g.appendChild(el('rect',{x:x+7,y:cy+4,width:22,height:13,rx:6.5,
+          fill:'rgba(96,165,250,.18)',stroke:'rgba(96,165,250,.4)','stroke-width':.7}));
+        const bl=el('text',{x:x+18,y:cy+10,'dominant-baseline':'middle','text-anchor':'middle',
+          'font-size':7,'font-weight':'700',fill:'#93C5FD','font-family':'inherit'});
+        bl.textContent='FK'; g.appendChild(bl);
+      }
+
+      const cx=isPK||isFK?x+33:x+9;
+      const cf=isPK?'#FFD700':isFK?'#93C5FD':'#7a9fc0';
+      const ct=el('text',{x:cx,y:cy+RH/2,'dominant-baseline':'middle',
+        'font-size':10,fill:cf,'font-family':'inherit'});
+      ct.textContent=col2.name; g.appendChild(ct);
+
+      const tp=col2.type.split('(')[0].toUpperCase();
+      const dt=el('text',{x:x+TW-7,y:cy+RH/2,'dominant-baseline':'middle','text-anchor':'end',
+        'font-size':8,fill:'rgba(58,85,120,.8)','font-family':'inherit'});
+      dt.textContent=tp; g.appendChild(dt);
+    });
+
+    // Bottom accent
+    g.appendChild(el('rect',{x:x+3,y:y+h-3,width:TW-6,height:2.5,rx:1.25,fill:rgba(col,.35)}));
+
+    // Events
+    g.addEventListener('mouseenter',()=>{
+      g.querySelector('.cbox').setAttribute('stroke',rgba(col,.65));
+      g.querySelector('.cbox').setAttribute('stroke-width','2');
+    });
+    g.addEventListener('mouseleave',()=>{
+      if(selected!==tname){
+        g.querySelector('.cbox').setAttribute('stroke',rgba(col,.28));
+        g.querySelector('.cbox').setAttribute('stroke-width','1.2');
+      }
+    });
+    g.addEventListener('click',()=>selectTable(tname));
+    cardsG.appendChild(g);
+  }
+}
+
+// ── select / deselect ─────────────────────────────────────────────────────────
+function selectTable(t){
+  if(selected===t){deselect();return;}
+  selected=t;
+
+  const conn=new Set([t]);
+  FKS.forEach(([s,sc,tt,tc])=>{if(s===t)conn.add(tt);if(tt===t)conn.add(s);});
+
+  // Dim non-connected cards
+  cardsG.querySelectorAll('g[data-t]').forEach(g=>{
+    const tn=g.dataset.t, col=(DOMAINS[TBL_DOM[tn]]||{}).color||'#4a6080';
+    g.setAttribute('opacity', conn.has(tn)?'1':'0.06');
+    if(tn===t){
+      g.querySelector('.cbox').setAttribute('stroke',rgba(col,.8));
+      g.querySelector('.cbox').setAttribute('stroke-width','2');
+    }
+  });
+
+  // Style lines
+  linesG.querySelectorAll('path').forEach(p=>{
+    const s=p.dataset.s, tg=p.dataset.t;
+    const rel=s===t||tg===t;
+    p.setAttribute('opacity', rel?.92:.02);
+    p.setAttribute('stroke-width', rel?2.5:1);
+  });
+
+  // Info panel
+  const d=DOMAINS[TBL_DOM[t]]||{};
+  document.getElementById('iname').textContent=t;
+  document.getElementById('imeta').innerHTML=
+    `<span style="color:${d.color||'#888'}">${d.label||''}</span>&nbsp;·&nbsp;`+
+    `${SCHEMA[t].count.toLocaleString()} rows&nbsp;·&nbsp;${SCHEMA[t].cols.length} columns`;
+  const il=document.getElementById('ilinks'); il.innerHTML='';
+  const out2=OUT[t]||[], inb=IN[t]||[];
+  if(out2.length){
+    il.insertAdjacentHTML('beforeend','<div class="ck">References →</div>');
+    out2.forEach(({t:tt,tc})=>{
+      const c=(DOMAINS[TBL_DOM[tt]]||{}).color||'#888';
+      il.insertAdjacentHTML('beforeend',`<div class="ci"><div class="cd" style="background:${c}"></div><span style="color:${c}">${tt}</span><span style="color:#3d5c80">.${tc}</span></div>`);
+    });
+  }
+  if(inb.length){
+    il.insertAdjacentHTML('beforeend','<div class="ck">Referenced by ←</div>');
+    inb.forEach(({s,sc})=>{
+      const c=(DOMAINS[TBL_DOM[s]]||{}).color||'#888';
+      il.insertAdjacentHTML('beforeend',`<div class="ci"><div class="cd" style="background:${c}"></div><span style="color:${c}">${s}</span><span style="color:#3d5c80">.${sc}</span></div>`);
+    });
+  }
+  document.getElementById('info').style.display='block';
+}
+
+function deselect(){
+  selected=null;
+  cardsG.querySelectorAll('g[data-t]').forEach(g=>{
+    const tn=g.dataset.t, col=(DOMAINS[TBL_DOM[tn]]||{}).color||'#4a6080';
+    g.setAttribute('opacity','1');
+    g.querySelector('.cbox').setAttribute('stroke',rgba(col,.28));
+    g.querySelector('.cbox').setAttribute('stroke-width','1.2');
+  });
+  linesG.querySelectorAll('path').forEach(p=>{p.setAttribute('opacity',.5);p.setAttribute('stroke-width',1.5);});
+  document.getElementById('info').style.display='none';
+}
+
+// ── filter ────────────────────────────────────────────────────────────────────
+function applyFilter(){
+  cardsG.querySelectorAll('g[data-t]').forEach(g=>{
+    const ok=!hidden.has(g.dataset.d)&&(!query||g.dataset.t.includes(query));
+    g.style.display=ok?'':'none';
+  });
+  linesG.querySelectorAll('path').forEach(p=>{
+    const ok=!hidden.has(TBL_DOM[p.dataset.s])&&!hidden.has(TBL_DOM[p.dataset.t]);
+    p.style.display=ok?'':'none';
+  });
+}
+function doSearch(v){query=v.toLowerCase().trim();applyFilter();}
+
+// Filter buttons
+const fc=document.getElementById('filters');
+for(const[k,d]of Object.entries(DOMAINS)){
+  const b=document.createElement('button');
+  b.className='fb'; b.textContent=d.label; b.style.color=d.color; b.style.borderColor=d.color;
+  b.dataset.k=k; b.title=d.label;
+  b.addEventListener('click',()=>{
+    if(hidden.has(k)){hidden.delete(k);b.classList.remove('dim');}
+    else{hidden.add(k);b.classList.add('dim');}
+    applyFilter();
+  });
+  fc.appendChild(b);
+}
+
+// ── pan & zoom ────────────────────────────────────────────────────────────────
+wrap.addEventListener('mousedown',e=>{
+  if(e.target.closest('g[data-t]'))return;
+  panning=true; wrap.classList.add('panning');
+  px0=e.clientX-tx; py0=e.clientY-ty;
+});
+document.addEventListener('mousemove',e=>{
+  if(!panning)return;
+  tx=e.clientX-px0; ty=e.clientY-py0; applyT();
+});
+document.addEventListener('mouseup',()=>{panning=false;wrap.classList.remove('panning');});
+wrap.addEventListener('wheel',e=>{
+  e.preventDefault();
+  const r=wrap.getBoundingClientRect();
+  const mx=e.clientX-r.left, my=e.clientY-r.top;
+  const factor=e.deltaY<0?1.14:.88;
+  const ns=Math.max(.05,Math.min(4,scale*factor));
+  tx=mx-(mx-tx)*(ns/scale); ty=my-(my-ty)*(ns/scale); scale=ns; applyT();
+},{passive:false});
+
+let ltp=0;
+wrap.addEventListener('touchstart',e=>{
+  if(e.touches.length===1){panning=true;px0=e.touches[0].clientX-tx;py0=e.touches[0].clientY-ty;}
+  else ltp=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+},{passive:true});
+wrap.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  if(e.touches.length===1&&panning){tx=e.touches[0].clientX-px0;ty=e.touches[0].clientY-py0;applyT();}
+  else if(e.touches.length===2){
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+    scale=Math.max(.05,Math.min(4,scale*(d/ltp)));ltp=d;applyT();
+  }
+},{passive:false});
+wrap.addEventListener('touchend',()=>{panning=false;},{passive:true});
+
+function resetZoom(){
+  requestAnimationFrame(()=>{
+    const r=wrap.getBoundingClientRect();
+    scale=0.26; tx=r.width*0.015; ty=r.height*0.015; applyT();
+  });
+}
+
+// ── init ──────────────────────────────────────────────────────────────────────
+drawZones(); drawLines(); drawCards();
+resetZoom();
+</script>
+</body>
+</html>
